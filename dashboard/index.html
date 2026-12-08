@@ -50,6 +50,7 @@ a{color:inherit}
 .big-sub b{color:var(--white);font-weight:600}
 .card-foot{font-size:11px;color:var(--grey2);margin-top:14px;border-top:1px solid var(--line);padding-top:10px;line-height:1.5}
 .card-ind{font-size:11px;color:var(--grey);margin-top:8px;line-height:1.5}
+.card-ind b{color:var(--white);font-weight:600}
 .flag-pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--flag);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .ok-pill{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--grey);border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 26px}
@@ -133,19 +134,22 @@ footer{font-size:11px;color:var(--grey2);text-align:center;line-height:1.7;paddi
   <div class="card">
     <div class="card-name">OASER</div><div class="card-sub">U.S. Treasury bills and eligible fund tokens · 0.16% haircut</div>
     <div class="big-num" id="oaserRate">—</div>
-    <div class="big-sub">SOFR × 365/360 + <b id="oaserPrem">—</b></div>
+    <div class="big-sub">30-day median of daily fixings</div>
+    <div class="card-ind">Latest fixing <b id="oaserLast">—</b> · SOFR × 365/360 + <b id="oaserPrem">—</b></div>
     <div class="card-foot" id="oaserFoot"></div>
   </div>
   <div class="card">
     <div class="card-name g">OASER-G <span id="goldPill"></span></div><div class="card-sub">Allocated, redeemable gold · 4.74% haircut · 105% collateralised</div>
     <div class="big-num" id="goldRate">—</div>
-    <div class="big-sub">OASER + <b id="goldSpr">—</b></div>
+    <div class="big-sub">30-day median of daily fixings</div>
+    <div class="card-ind">Latest fixing <b id="goldLast">—</b> · OASER + <b id="goldSpr">—</b></div>
     <div class="card-foot" id="goldFoot"></div>
   </div>
   <div class="card">
     <div class="card-name b">OASER-B <span id="btcPill"></span></div><div class="card-sub">Bitcoin · 33⅓% haircut · 150% collateralised</div>
     <div class="big-num" id="btcRate">—</div>
-    <div class="big-sub">OASER + <b id="btcSpr">—</b></div>
+    <div class="big-sub">30-day median of daily fixings</div>
+    <div class="card-ind">Latest fixing <b id="btcLast">—</b> · OASER + <b id="btcSpr">—</b></div>
     <div class="card-foot" id="btcFoot"></div>
   </div>
 </div>
@@ -185,7 +189,12 @@ const D={"as_of":"2026-11-30","as_of_long":"30 November 2026","sofr":3.98,"oaser
 const fmtPct=(v,d=2)=>v.toFixed(d)+'%';
 const OASER=D.oaser;
 const $=id=>document.getElementById(id);
-$('oaserRate').textContent=fmtPct(OASER);
+// Card headline: median of the daily all-in fixings over the trailing 30 calendar days (latest day included).
+const med30=arr=>{const w=arr.slice(-30).slice().sort((x,y)=>x-y),m=w.length>>1;return w.length%2?w[m]:(w[m-1]+w[m])/2;};
+{const h=D.hist; $('oaserRate').textContent=fmtPct(med30(h.oaser));
+ $('goldRate').textContent=fmtPct(med30(h.oaser.map((v,i)=>v+h.g_pub[i]/100)));
+ $('btcRate').textContent=fmtPct(med30(h.oaser.map((v,i)=>v+h.b_pub[i]/100)));}
+$('oaserLast').textContent=fmtPct(OASER);
 $('oaserPrem').textContent=D.premium_bps.toFixed(0)+' bps';
 $('oaserFoot').textContent=`Latest SOFR published before the fixing: ${D.sofr.toFixed(2)}% (Actual/360), ${(D.sofr*365/360).toFixed(2)}% on a 365-day basis, plus the ${D.premium_bps.toFixed(0)} bps onchain premium. No volatility model; no model spread.`;
 $('asOf').textContent=D.as_of_long;
@@ -209,7 +218,7 @@ const pill=f=>f?'<span class="flag-pill">Stress flag</span>':'';
 const colr=h=>(100/(1-h/100)).toFixed(0)+'%';
 for(const k of ['gold','btc']){
   const a=D.assets[k], p=price(a,a.h,a.sigma,a.hliq);
-  $(k+'Rate').textContent=fmtPct(OASER+p.pub);
+  $(k+'Last').textContent=fmtPct(OASER+p.pub);
   $(k+'Spr').textContent=sprTxt(p);
   $(k+'Pill').innerHTML=pill(p.flag);
   $(k+'Foot').innerHTML=`Model spread ${p.model.toFixed(2)} pp · reference cover ${a.cover.toFixed(0)}%<br>σ daily ${a.sigma.toFixed(2)}% · liquidity term ${a.hliq.toFixed(2)}% · ${p.breaches.toLocaleString()} of ${a.n.toLocaleString()} scenarios beyond the cushion · floor ${a.floor} bps · cap ${(a.cap/100).toFixed(0)} pp`;
